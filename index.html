@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LiteCanve — Lightweight HTML5 Media Design Editor</title>
+  <meta name="description" content="LiteCanve is a fast, lightweight browser-based HTML5 design editor with PSD/SVG import, client-side background removal, full text effects, gradients, warps, and scaled export.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232ea8c9'/%3E%3Cpath d='M4 4h3v5h5v3H4z' fill='%230b1418'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="tb-brand">
+        <span class="tb-mark" aria-hidden="true"></span>
+        <span class="tb-name">LiteCanve</span>
+      </div>
+
+      <div class="tb-group">
+        <label class="tb-field">
+          <span class="sr-only">Canvas Preset</span>
+          <select id="canvas-preset" title="Canvas Size Preset"></select>
+        </label>
+        <input id="canvas-w" class="tb-num" type="number" min="16" max="8192" step="1" title="Canvas Width (px)" aria-label="Canvas Width">
+        <span class="tb-sep">×</span>
+        <input id="canvas-h" class="tb-num" type="number" min="16" max="8192" step="1" title="Canvas Height (px)" aria-label="Canvas Height">
+      </div>
+
+      <div class="tb-group">
+        <input id="file-import" type="file" accept=".png,.jpg,.jpeg,.webp,.avif,.svg,.psd" multiple hidden>
+        <button id="btn-import" class="tb-btn" title="Import PNG, JPG, WEBP, AVIF, SVG, or PSD from device">Import File</button>
+        <button id="btn-remove-bg" class="tb-btn" title="Auto Remove Background (client-side Worker)">Remove BG</button>
+        <button id="btn-eraser" class="tb-btn" title="Manual Eraser Brush (toggle)">Eraser</button>
+      </div>
+
+      <div class="tb-group tb-spacer">
+        <button id="btn-undo" class="tb-btn tb-icon" title="Undo (Ctrl+Z)" disabled>↶</button>
+        <button id="btn-redo" class="tb-btn tb-icon" title="Redo (Ctrl+Y)" disabled>↷</button>
+        <button id="btn-export-open" class="tb-btn tb-primary">Export</button>
+      </div>
+    </header>
+
+    <main id="workspace">
+      <aside id="left-panel">
+        <section class="panel-sec">
+          <div class="sec-head">
+            <span>Add</span>
+          </div>
+          <div class="add-grid">
+            <button id="add-text" class="tool-btn">Text</button>
+            <button id="add-shape" class="tool-btn">Shape</button>
+            <button id="add-line" class="tool-btn">Line</button>
+            <button id="add-polygon" class="tool-btn">Polygon</button>
+          </div>
+        </section>
+
+        <section class="panel-sec layers-sec">
+          <div class="sec-head">
+            <span>Layers</span>
+            <div class="sec-actions">
+              <button id="btn-layer-dup" class="btn-mini" title="Duplicate selected">Dup</button>
+              <button id="btn-layer-del" class="btn-mini" title="Delete selected">Del</button>
+            </div>
+          </div>
+          <div id="layer-tree" role="tree" aria-label="Layer Hierarchy"></div>
+        </section>
+
+        <section class="panel-sec shared-sec">
+          <div class="sec-head"><span>Shared Palette</span></div>
+          <div id="shared-palette" class="swatch-grid"></div>
+          <div class="sec-head sec-sub"><span>Gradient Registry</span></div>
+          <div id="shared-gradients" class="grad-reg-grid"></div>
+        </section>
+      </aside>
+
+      <section id="center-panel">
+        <div id="viewport" tabindex="0" aria-label="Canvas Viewport">
+          <canvas id="main-canvas"></canvas>
+          <textarea id="inline-text-editor" hidden aria-label="Inline text editor"></textarea>
+          <div id="drop-overlay" hidden>Drop PNG, JPG, WEBP, SVG, or PSD</div>
+        </div>
+        <footer id="viewport-bar">
+          <div class="vb-left">
+            <span id="status-dim">1080 × 1080 px</span>
+            <span class="tb-sep">|</span>
+            <span id="status-msg">Ready</span>
+          </div>
+          <div class="vb-right">
+            <button id="zoom-out" class="btn-mini">−</button>
+            <span id="zoom-readout">100%</span>
+            <button id="zoom-in" class="btn-mini">+</button>
+            <button id="zoom-fit" class="btn-mini">Fit</button>
+            <button id="zoom-100" class="btn-mini">1:1</button>
+          </div>
+        </footer>
+      </section>
+
+      <aside id="right-panel">
+        <div class="insp-head">
+          <span id="insp-title">Canvas</span>
+          <button id="btn-select-canvas" class="btn-mini" title="Inspect Canvas Background">Canvas BG</button>
+        </div>
+        <div id="inspector-body"></div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="shared-popover" hidden>
+    <div class="sp-head">
+      <span class="sp-title">Color</span>
+      <button class="sp-close" aria-label="Close">×</button>
+    </div>
+    <div class="sp-body"></div>
+  </div>
+
+  <div id="export-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exp-title">
+      <div class="sp-head">
+        <span id="exp-title">Export Image</span>
+        <button id="exp-close" class="sp-close" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="ctrl-row"><span>Format</span>
+          <select id="exp-format">
+            <option value="png">PNG</option>
+            <option value="jpeg">JPG / JPEG</option>
+            <option value="webp">WEBP</option>
+            <option value="bmp">BMP</option>
+          </select>
+        </label>
+        <label class="ctrl-row"><span>Scale (<strong id="exp-scale-val">1.00×</strong>)</span>
+          <input id="exp-scale" type="range" min="0.75" max="4" step="0.05" value="1">
+        </label>
+        <label class="ctrl-row" id="exp-quality-row"><span>Quality (<strong id="exp-quality-val">92%</strong>)</span>
+          <input id="exp-quality" type="range" min="0.1" max="1" step="0.01" value="0.92">
+        </label>
+        <label class="ctrl-check" id="exp-trans-row">
+          <input id="exp-auto-trans" type="checkbox" checked>
+          <span>Auto-transparent PNG (overrides solid BG)</span>
+        </label>
+        <div class="ctrl-row" id="exp-matte-row" hidden>
+          <span>JPG Matte</span>
+          <button id="exp-matte-btn" class="color-btn" data-pop-trigger="1"></button>
+        </div>
+        <div class="exp-info" id="exp-dims">Output: 1080 × 1080 px</div>
+      </div>
+      <div class="modal-foot">
+        <button id="exp-cancel" class="tb-btn">Cancel</button>
+        <button id="exp-download" class="tb-btn tb-primary">Download</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
